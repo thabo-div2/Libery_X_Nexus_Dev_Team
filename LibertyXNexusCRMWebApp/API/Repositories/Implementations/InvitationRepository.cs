@@ -1,4 +1,5 @@
-﻿using API.Data;
+using API.Data;
+using API.Security;
 using API.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Shared.Models;
@@ -14,25 +15,29 @@ namespace API.Repositories.Implementations
         {
             using var context = await _dbContextFactory.CreateDbContextAsync();
 
-            var invitation = await context.Invitations
-                                    .AsNoTracking()
-                                    .FirstOrDefaultAsync(i => i.Token == token);
-
-            return invitation;
+            var hash = InvitationToken.Hash(token);
+            var invitation = await context.Invitations.AsNoTracking()
+                .FirstOrDefaultAsync(i => i.Token == hash || i.Token == token);
+            return invitation is not null && InvitationToken.Matches(invitation.Token, token, hash)
+                ? invitation
+                : null;
         }
 
         public async Task<Invitation?> GetValidByTokenAsync(string token)
         {
             using var context = await _dbContextFactory.CreateDbContextAsync();
 
+            var hash = InvitationToken.Hash(token);
             var invitation = await context.Invitations
                                     .AsNoTracking()
                                     .FirstOrDefaultAsync(i => 
-                                        i.Token == token &&
+                                        (i.Token == hash || i.Token == token) &&
                                         i.Status == InvitationStatus.Pending &&
                                         i.ExpiresAt > DateTime.UtcNow);
 
-            return invitation;
+            return invitation is not null && InvitationToken.Matches(invitation.Token, token, hash)
+                ? invitation
+                : null;
         }
 
         public async Task<IEnumerable<Invitation>> GetByAdvisorAsync(int advisorId)

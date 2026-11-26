@@ -1,4 +1,4 @@
-﻿using API.Security;
+using API.Security;
 using Microsoft.AspNetCore.RateLimiting;
 using API.DTOs.Documents;
 using API.Identity;
@@ -347,6 +347,7 @@ namespace API.Controllers
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpGet("{id:int}/download-url")]
         public async Task<ActionResult> GetDownloadUrl(int id)
         {

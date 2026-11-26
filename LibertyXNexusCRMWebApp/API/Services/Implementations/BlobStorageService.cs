@@ -1,4 +1,4 @@
-﻿using API.Services.Interfaces;
+using API.Services.Interfaces;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Blobs.Specialized;
@@ -80,7 +80,11 @@ namespace API.Services.Implementations
                 BlobContainerName = blobClient.BlobContainerName,
                 BlobName = blobClient.Name,
                 Resource = "b",
-                ExpiresOn = expiry
+                ExpiresOn = expiry,
+                Protocol = blobClient.Uri.IsLoopback ? SasProtocol.HttpsAndHttp : SasProtocol.Https,
+                CacheControl = "no-store",
+                ContentDisposition = "attachment",
+                ContentType = "application/octet-stream"
             };
 
             sasBuilder.SetPermissions(BlobSasPermissions.Read);

@@ -68,7 +68,7 @@ namespace frontend.Services
         {
             try
             {
-                var response = await _http.GetAsync($"Invitation/validate/{token}");
+                var response = await _http.PostAsJsonAsync("Invitation/validate", token);
                 var result = await response.Content.ReadFromJsonAsync<InvitationDetails>();
                 return result ?? new InvitationDetails(false, "The server sent back an unexpected response.", string.Empty, 0, string.Empty);
             }

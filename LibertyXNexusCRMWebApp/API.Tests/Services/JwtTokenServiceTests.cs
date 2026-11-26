@@ -1,6 +1,7 @@
-﻿using API.Identity;
+using API.Identity;
 using API.Services.Implementations;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Xunit;
 
 namespace API.Tests.Services
@@ -20,6 +21,20 @@ namespace API.Tests.Services
         }));
 
         private static readonly ApplicationUser User = new() { Id = "user-1", Email = "user@nexus.test" };
+
+        [Fact]
+        public void CreateToken_ChangesSessionVersionWhenSecurityStampChanges()
+        {
+            var user = new ApplicationUser { Id = "user-1", SecurityStamp = Guid.NewGuid().ToString() };
+            var (token, _) = _sut.CreateToken(user, new[] { AppRoles.Client });
+            var version = new JsonWebToken(token).GetClaim(JwtTokenService.SessionVersionClaim).Value;
+
+            Assert.Equal(JwtTokenService.GetSessionVersion(user), version);
+            Assert.NotEqual(user.SecurityStamp, version);
+
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            Assert.NotEqual(version, JwtTokenService.GetSessionVersion(user));
+        }
 
         /// <summary>
         /// A normal login lasts the normal number of minutes.

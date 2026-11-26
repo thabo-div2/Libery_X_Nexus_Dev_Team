@@ -1,4 +1,4 @@
-﻿@using frontend.Services
+@using frontend.Services
 @inject CurrentUserService CurrentUser
 @inject AuthService Auth
 @inject NavigationManager NavigationManager
@@ -229,12 +229,12 @@
         try
         {
             await Auth.LogoutAsync();
-            // Force load ensures the browser fully reloads to clear auth state
-            NavigationManager.NavigateTo("/", forceLoad: true);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Logout failed: {ex.Message}");
+            Console.WriteLine($"Server logout failed: {ex.Message}");
         }
+
+        NavigationManager.NavigateTo("/", forceLoad: true);
     }
 }

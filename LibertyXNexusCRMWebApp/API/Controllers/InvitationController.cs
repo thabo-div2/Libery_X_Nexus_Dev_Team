@@ -1,4 +1,4 @@
-﻿using API.Security;
+using API.Security;
 using Microsoft.AspNetCore.RateLimiting;
 using API.DTOs.Invitations;
 using API.Identity;
@@ -48,6 +48,7 @@ namespace API.Controllers
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("create")]
         [Authorize(Roles = AppRoles.Advisor)]
         public async Task<ActionResult<InvitationResponse>> Create([FromBody] CreateInvitationRequest request)
@@ -62,10 +63,11 @@ namespace API.Controllers
         /// </summary>
         /// <param name="token"></param>
         /// <returns></returns>
-        [HttpGet("validate/{token}")]
+        [HttpPost("validate")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitPolicies.Auth)]
-        public async Task<ActionResult<InvitationValidationResponse>> Validate(string token)
+        public async Task<ActionResult<InvitationValidationResponse>> Validate([FromBody] string token)
         {
             var result = await _invitationService.ValidateAsync(token);
             return Ok(result); // Always 200 — Valid=false in the body carries the failure reason.

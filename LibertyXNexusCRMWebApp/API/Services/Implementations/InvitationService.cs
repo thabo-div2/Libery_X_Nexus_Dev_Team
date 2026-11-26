@@ -1,4 +1,5 @@
-﻿using API.DTOs.Invitations;
+using API.Security;
+using API.DTOs.Invitations;
 using API.Identity;
 using API.Repositories.Interfaces;
 using API.Services.Interfaces;
@@ -89,11 +90,12 @@ namespace API.Services.Implementations
                 return new InvitationResponse { Success = false, Message = "An invitation for this email address is already pending." };
             }
 
+            var token = GenerateToken();
             var invitation = new Invitation
             {
                 AdvisorId = advisorId,
                 Email = email,
-                Token = GenerateToken(),
+                Token = InvitationToken.Hash(token),
                 Status = InvitationStatus.Pending,
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(14)
@@ -115,12 +117,12 @@ namespace API.Services.Implementations
                 {
                     Success = true,
                     Message = "Invitation created, but the frontend URL is not configured. The registration link could not be emailed.",
-                    Token = invitation.Token,
+                    Token = token,
                     ExpiresAt = invitation.ExpiresAt
                 };
             }
 
-            var invitationLink = $"{frontendBaseUrl.TrimEnd('/')}/register?token={Uri.EscapeDataString(invitation.Token)}";
+            var invitationLink = $"{frontendBaseUrl.TrimEnd('/')}/register?token={Uri.EscapeDataString(token)}";
 
             try
             {
@@ -144,7 +146,7 @@ namespace API.Services.Implementations
                 {
                     Success = true,
                     Message = "Invitation created, but the email could not be sent. You can use the generated registration link instead.",
-                    Token = invitation.Token,
+                    Token = token,
                     ExpiresAt = invitation.ExpiresAt
                 };
             }
@@ -153,7 +155,7 @@ namespace API.Services.Implementations
             {
                 Success = true,
                 Message = "Invitation created and sent by email.",
-                Token = invitation.Token,
+                Token = token,
                 ExpiresAt = invitation.ExpiresAt
             };
         }

@@ -125,6 +125,24 @@ namespace API
                 {
                     var jwt = jwtOptions.Value;
                     options.MapInboundClaims = false;
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = async context =>
+                        {
+                            var subject = context.Principal?.FindFirst("sub")?.Value;
+                            var version = context.Principal?.FindFirst(JwtTokenService.SessionVersionClaim)?.Value;
+                            if (string.IsNullOrEmpty(subject) || string.IsNullOrEmpty(version))
+                            {
+                                context.Fail("Session is no longer valid.");
+                                return;
+                            }
+
+                            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+                            var user = await users.FindByIdAsync(subject);
+                            if (user is null || !user.IsActive || version != JwtTokenService.GetSessionVersion(user))
+                                context.Fail("Session is no longer valid.");
+                        }
+                    };
 
                     options.TokenValidationParameters = new TokenValidationParameters
                     {

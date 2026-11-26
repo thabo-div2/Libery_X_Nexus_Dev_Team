@@ -1,4 +1,6 @@
-﻿using API.Security;
+using API.Security;
+using API.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using API.DTOs.Auth;
 using API.Services.Interfaces;
@@ -34,6 +36,7 @@ namespace API.Controllers
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("login")]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitPolicies.Auth)]
@@ -55,6 +58,7 @@ namespace API.Controllers
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("register")]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitPolicies.Auth)]
@@ -103,6 +107,23 @@ namespace API.Controllers
             }
 
             return Ok();
+        }
+
+        [HttpPost("logout")]
+        [Authorize]
+        public async Task<ActionResult> Logout([FromServices] UserManager<ApplicationUser> users)
+        {
+            var subject = User.FindFirstValue("sub");
+            if (string.IsNullOrEmpty(subject)) return Unauthorized();
+
+            var user = await users.FindByIdAsync(subject);
+            if (user is null) return Unauthorized();
+
+            var result = await users.UpdateSecurityStampAsync(user);
+            if (!result.Succeeded)
+                return Problem("Could not end your server session.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            return NoContent();
         }
 
         //-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------//

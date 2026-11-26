@@ -1,4 +1,4 @@
-﻿using API.Identity;
+using API.Identity;
 using API.Services.Interfaces;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -15,6 +15,11 @@ namespace API.Services.Implementations
     public class JwtTokenService : IJwtTokenService
     {
         private readonly JwtSettings _settings;
+        public const string SessionVersionClaim = "session_version";
+
+        public static string GetSessionVersion(ApplicationUser user) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                Encoding.UTF8.GetBytes(user.SecurityStamp ?? string.Empty)));
 
         //-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------//
         /// <summary>
@@ -55,7 +60,8 @@ namespace API.Services.Implementations
             {
                 new(JwtRegisteredClaimNames.Sub, user.Id),
                 new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-                new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new(SessionVersionClaim, GetSessionVersion(user))
             };
 
             claims.AddRange(roles.Select(r => new Claim("role", r)));

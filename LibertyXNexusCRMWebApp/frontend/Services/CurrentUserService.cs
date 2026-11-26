@@ -15,6 +15,7 @@ namespace frontend.Services
         private readonly ProtectedLocalStorage _localStorage;
         private readonly TokenStorageService _tokens;
         private readonly RealtimeService _realtime;
+        private readonly HttpClient _http;
         private bool _restoreAttempted;
         private readonly SemaphoreSlim _restoreLock = new(1, 1);
 
@@ -23,12 +24,13 @@ namespace frontend.Services
         /// Initializes a new instance of the <see cref="CurrentUserService"/> class with the specified <see cref="ProtectedSessionStorage"/> for managing user session data.
         /// </summary>
         /// <param name="storage"></param>
-        public CurrentUserService(ProtectedSessionStorage storage, ProtectedLocalStorage localStorage, TokenStorageService tokens, RealtimeService realtime)
+        public CurrentUserService(ProtectedSessionStorage storage, ProtectedLocalStorage localStorage, TokenStorageService tokens, RealtimeService realtime, HttpClient http)
         {
             _storage = storage;
             _localStorage = localStorage;
             _tokens = tokens;
             _realtime = realtime;
+            _http = http;
         }
 
         //-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------//
@@ -195,6 +197,15 @@ namespace frontend.Services
                         return;
                     }
 
+                    using var response = await _http.GetAsync("auth/me");
+                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                    {
+                        await _tokens.ClearTokenAsync();
+                        await SignOutAsync();
+                        return;
+                    }
+
+                    response.EnsureSuccessStatusCode();
                     Id = result.Value.Id;
                     Role = result.Value.Role;
                     FirstName = result.Value.FirstName;
@@ -211,7 +222,7 @@ namespace frontend.Services
                 await _tokens.ClearTokenAsync();
                 await SignOutAsync();
             }
-            catch (Exception ex) when (ex is InvalidOperationException or JSException or OperationCanceledException)
+            catch (Exception ex) when (ex is InvalidOperationException or JSException or OperationCanceledException or HttpRequestException)
             {
                 // A reconnect or initial render may temporarily make browser storage unavailable.
                 _restoreAttempted = false;

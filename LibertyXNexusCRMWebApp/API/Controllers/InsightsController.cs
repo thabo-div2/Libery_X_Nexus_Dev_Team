@@ -1,5 +1,6 @@
 using API.Data;
 using API.Identity;
+using API.Repositories.Interfaces;
 using API.Services.Implementations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ namespace API.Controllers;
 /// Everything is limited to the signed-in advisor's own clients.
 /// </summary>
 [ApiController, Route("api/insights"), Authorize(Roles = AppRoles.Advisor)]
-public class InsightsController(IDbContextFactory<ApplicationDbContext> factory) : ControllerBase
+public class InsightsController(IDbContextFactory<ApplicationDbContext> factory, IAuditLogRepository audit) : ControllerBase
 {
     private int AdvisorId => int.TryParse(User.FindFirstValue("advisorId"), out var id) ? id : -1;
 
@@ -312,6 +313,7 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
     /// A CSV summary of one client: profile, policies, documents and meetings.
     /// </summary>
     [HttpGet("clients/{clientId:int}/export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> ExportClient(int clientId)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -325,7 +327,7 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
         var csv = new CsvWriter();
         csv.Row("Client summary");
         csv.Row("Name", "Email", "Phone", "ID number", "Status", "POPIA consent", "Client since");
-        csv.Row(client.FullName, client.Email, client.Phone, client.IdentificationNumber, client.Status.ToString(),
+        csv.Row(client.FullName, client.Email, client.Phone, MaskIdNumber(client.IdentificationNumber), client.Status.ToString(),
             client.PopiaConsent ? "Yes" : "No", Date(client.CreatedAt));
         csv.Blank();
 
@@ -346,6 +348,7 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
         foreach (var m in meetings)
             csv.Row(DisplayTime.Format(m.MeetingDate, "yyyy-MM-dd HH:mm"), m.MeetingType, m.Location, m.Status.ToString(), m.DurationMinutes.ToString(CultureInfo.InvariantCulture));
 
+        await audit.LogAsync(AdvisorId, UserRole.FinancialAdviser, AuditActionType.Export, "Client", clientId);
         return File(csv.ToBytes(), "text/csv", $"client-{Slug(client.FullName)}-{TodaySa():yyyy-MM-dd}.csv");
     }
 
@@ -353,6 +356,7 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
     /// A CSV list of every document across the advisor's clients.
     /// </summary>
     [HttpGet("documents/export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> ExportDocuments()
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -367,6 +371,8 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
             csv.Row(d.Client.FullName, d.Client.Email, d.FileName, DocumentTypeLabel(d.DocumentType), d.Policy?.PolicyName,
                 d.ReviewStatus.ToString(), d.SignatureStatus.ToString(), d.VisibleToClient ? "Yes" : "No", Date(d.UpdateAt), Date(d.ReviewedAt));
 
+        await audit.LogAsync(AdvisorId, UserRole.FinancialAdviser, AuditActionType.Export, "Document",
+            details: $"Exported {documents.Count} document records.");
         return File(csv.ToBytes(), "text/csv", $"documents-{TodaySa():yyyy-MM-dd}.csv");
     }
 
@@ -397,6 +403,9 @@ public class InsightsController(IDbContextFactory<ApplicationDbContext> factory)
     private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "…";
     private static string Date(DateTime? value) => value is DateTime d ? DisplayTime.ToSouthAfrica(d).ToString("yyyy-MM-dd") : "";
     private static string Money(double? value) => value?.ToString("0.00", CultureInfo.InvariantCulture) ?? "";
+
+    private static string MaskIdNumber(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "" : value.Length > 4 ? "****" + value[^4..] : "****";
 
     private static string Slug(string name)
     {

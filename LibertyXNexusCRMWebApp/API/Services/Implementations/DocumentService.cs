@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using API.DTOs.Documents;
 using API.Repositories.Interfaces;
 using API.Services.Interfaces;
@@ -172,6 +172,16 @@ namespace API.Services.Implementations
                 throw new ArgumentException("File type is not permitted.");
             }
 
+            var contentType = extension.ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".doc" => "application/msword",
+                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                _ => throw new ArgumentException("File type is not permitted.")
+            };
+
             await using (var check = request.File.OpenReadStream())
             {
                 if (!check.CanSeek)
@@ -204,7 +214,7 @@ namespace API.Services.Implementations
             }
 
             await using var stream = request.File.OpenReadStream();
-            var blobReference = await _blobStorageService.UploadAsync(stream, safeFileName, request.File.ContentType);
+            var blobReference = await _blobStorageService.UploadAsync(stream, safeFileName, contentType);
 
             var document = new Document
             {
@@ -212,7 +222,7 @@ namespace API.Services.Implementations
                 PolicyId = request.PolicyId,
                 FileName = safeFileName,
                 BlobReference = blobReference,
-                ContentType = request.File.ContentType,
+                ContentType = contentType,
                 FileSizeBytes = request.File.Length,
                 DocumentType = request.DocumentType,
                 VisibleToClient = request.VisibleToClient,
@@ -234,7 +244,7 @@ namespace API.Services.Implementations
         public async Task<Uri> GetDownloadUriAsync(int documentId)
         {
             var document = await _documentRepository.GetByIdAsync(documentId) ?? throw new KeyNotFoundException($"Document {documentId} was not found");
-            return await _blobStorageService.GetReadSasUriAsync(document.BlobReference);
+            return await _blobStorageService.GetReadSasUriAsync(document.BlobReference, TimeSpan.FromMinutes(2));
         }
 
         //-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------//

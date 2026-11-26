@@ -82,6 +82,12 @@ public partial class Program
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
         app.UseHttpsRedirection();
 
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            await next(context);
+        });
+
         app.UseAntiforgery();
 
         app.MapStaticAssets();

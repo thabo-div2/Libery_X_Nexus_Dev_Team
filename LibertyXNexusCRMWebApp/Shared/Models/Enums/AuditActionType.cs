@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -16,7 +16,8 @@ namespace Shared.Models.Enums
         Logout,
         DocumentUpload,
         DocumentDownload,
-        PermissionChange
+        PermissionChange,
+        Export
     }
 }
 

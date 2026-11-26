@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 
 namespace frontend.Services
 {
@@ -62,7 +62,14 @@ namespace frontend.Services
 
             try
             {
-                return await base.SendAsync(request, cancellationToken);
+                var response = await base.SendAsync(request, cancellationToken);
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized &&
+                    !string.IsNullOrEmpty(token) && token == await _tokenStorage.GetTokenAsync())
+                {
+                    await _tokenStorage.ClearTokenAsync();
+                }
+
+                return response;
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {

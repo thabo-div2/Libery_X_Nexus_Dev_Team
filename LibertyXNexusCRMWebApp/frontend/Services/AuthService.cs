@@ -400,17 +400,25 @@ namespace frontend.Services
         /// <returns></returns>
         public async Task LogoutAsync()
         {
-            await _tokenStorage.ClearTokenAsync();
-
-            await _currentUser.SignOutAsync();
-
             try
             {
-                await _localStorage.DeleteAsync(NewClientDraftStorageKey);
+                using var response = await _http.PostAsync("auth/logout", null);
+                if (response.StatusCode != System.Net.HttpStatusCode.Unauthorized)
+                    response.EnsureSuccessStatusCode();
             }
-            catch
+            finally
             {
+                await _tokenStorage.ClearTokenAsync();
+                await _currentUser.SignOutAsync();
 
+                try
+                {
+                    await _localStorage.DeleteAsync(NewClientDraftStorageKey);
+                }
+                catch
+                {
+                    // Browser storage may be unavailable after disconnect.
+                }
             }
         }
 
